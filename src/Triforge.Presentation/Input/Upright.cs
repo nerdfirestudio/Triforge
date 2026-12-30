@@ -10,17 +10,22 @@ namespace Triforge.Presentation.Input;
 internal static class Upright
 {
     /// <summary>The window is a touch screen held upright (a square one, a console's second screen, is not).</summary>
-    public static bool Is(int width, int height) => TouchPad.Exists && width > 0 && height >= width * 1.3f;
+    public static bool Is(int width, int height) => TouchPad.Exists && width > 0 && height >= width * (OperatingSystem.IsIOS() ? 1.14f : 1.3f);
 
     /// <summary>The parts of the window: the picture's (as wide as the screen, its shape kept) and the panel's, down to the buttons.</summary>
     public static (Rectangle Picture, Rectangle Panel) Parts(int width, int height, int gameWidth, int gameHeight)
     {
-        int top = 0;   // under a camera at the top of the screen
+        var safe = TouchPad.Safe;
+        int top = safe.Top;
         foreach (var hole in TouchPad.Holes)
             if (hole.Bottom < height / 8)
                 top = Math.Max(top, hole.Bottom);
-        int foot = height - (TouchPad.ShownInGame ? TouchPad.UprightHeight(width) : 0);
+        width = Math.Max(1, width - safe.Left - safe.Right);
+        int foot = height - safe.Bottom - (TouchPad.ShownInGame ? TouchPad.UprightHeight(width) : 0);
+        if (OperatingSystem.IsIOS())
+            foot = Math.Max(top + 1, foot);
         int high = Math.Min(width * gameHeight / Math.Max(1, gameWidth), foot - top);
-        return (new Rectangle(0, top, width, high), new Rectangle(0, top + high, width, foot - top - high));
+        return (new Rectangle(safe.Left, top, width, high),
+                new Rectangle(safe.Left, top + high, width, foot - top - high));
     }
 }

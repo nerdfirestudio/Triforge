@@ -36,9 +36,9 @@
   <ItemGroup>
     <ProjectReference Include="..\Triforge.Api\Triforge.Api.csproj" />
     <ProjectReference Include="..\Triforge.Android\LauncherCore\Triforge.Launcher.Core.csproj" />
-    <PackageReference Include="MonoGame.Framework.iOS" Version="3.8.*" />
+    <PackageReference Include="MonoGame.Framework.iOS" Version="3.8.6.1" />
     <!-- the computers' MonoGame, which the game's libraries are built with: iOS's takes its place (the same names) -->
-    <PackageReference Include="MonoGame.Framework.DesktopGL" Version="3.8.*" ExcludeAssets="all" PrivateAssets="all" />
+    <PackageReference Include="MonoGame.Framework.DesktopGL" Version="3.8.6.1" ExcludeAssets="all" PrivateAssets="all" />
   </ItemGroup>
   <ItemGroup>
     <!-- the content built for iOS (.xnb), in the app's Content/ where MonoGame looks -->

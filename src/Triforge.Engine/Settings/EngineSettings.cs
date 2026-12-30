@@ -48,7 +48,7 @@ public sealed class DisplaySettings
     public int FpsLimit { get; set; } = 60;
     /// <summary>"4:3" (the SNES's), "auto" (the screen's shape), "16:9", "16:10", "18:9", "21:9", as the C reads it (", unchanged_sprites"
     /// or ", no_visual_fixes" may follow). Applied at start.</summary>
-    public string AspectRatio { get; set; } = "4:3";
+    public string AspectRatio { get; set; } = OperatingSystem.IsIOS() ? "auto" : "4:3";
     /// <summary>Sixteen more lines at the bottom. Applied at start.</summary>
     public bool TallerScreen { get; set; }
     /// <summary>With a wide or taller picture, the enemies wake and leave where the SNES's 4:3 picture has them do so.</summary>
@@ -74,7 +74,7 @@ public sealed class DisplaySettings
     /// <summary>The engine's menus' text, in percent of its design size: 100, 115 or 130.</summary>
     public int MenuTextSize { get; set; } = 100;
     /// <summary>A phone or a tablet: which way the game is played on it.</summary>
-    public ScreenTurn Orientation { get; set; }
+    public ScreenTurn Orientation { get; set; } = OperatingSystem.IsIOS() ? ScreenTurn.Auto : ScreenTurn.Landscape;
     /// <summary>The hearts, the counters, the items and the map on a second screen.</summary>
     public SecondScreenMode SecondScreen { get; set; }
     /// <summary>The game's HUD leaves the picture while the panel shows it.</summary>

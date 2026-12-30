@@ -43,6 +43,8 @@ internal static class Assets
         return Text("index.html")
             .Replace("<link rel=\"stylesheet\" href=\"app.css\">", "<style>\n" + Text("app.css") + "\n</style>")
             .Replace("<link rel=\"stylesheet\" href=\"phone.css\">", phone ? "<style>\n" + Text("phone.css") + "\n</style>" : "")
+            .Replace("<link rel=\"stylesheet\" href=\"phone-wide.css\">",
+                phone ? "<style>\n" + Text(OperatingSystem.IsIOS() ? "phone-ios.css" : "phone-wide.css") + "\n</style>" : "")
             .Replace("<script src=\"phone.js\"></script>", phone ? "<script>\n" + Text("phone.js").Replace("</script", "<\\/script") + "\n</script>" : "")
             .Replace("<html lang=\"en\">", phone ? "<html lang=\"en\" class=\"android\">" : "<html lang=\"en\">")
             .Replace("<script src=\"mock.js\" onerror=\"this.remove()\"></script>", "")

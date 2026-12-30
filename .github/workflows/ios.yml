@@ -1,11 +1,13 @@
-name: iPhone build
-
-# Builds the iOS app (unsigned) and keeps it as an artifact: Sideloadly signs it with the player's own Apple ID.
-# The content (shaders, fonts) is built for iOS on Windows, where MonoGame compiles shaders; the app on macOS.
+name: iOS build
 on:
   push:
-    branches: ['iphone-build']
+    branches: [iphone-build]
   workflow_dispatch:
+    inputs:
+      keep_ipa:
+        description: Upload an unsigned IPA as a short-lived Actions artifact
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -13,76 +15,92 @@ permissions:
 jobs:
   content:
     runs-on: windows-latest
+    timeout-minutes: 18
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: |
             8.0.x
             9.0.x
-      - name: Content for iOS
-        shell: bash
+      - name: Check the desktop solution
         run: |
           dotnet tool restore
-          cd src/Triforge/Content
-          dotnet mgcb /@:Content.mgcb /platform:iOS /outputDir:built /intermediateDir:obj-ios
-          find built -type f | head -50
-      - uses: actions/upload-artifact@v4
+          dotnet build Triforge.sln -clp:ErrorsOnly
+      - name: Compile iOS fonts and shaders
+        shell: bash
+        working-directory: src/Triforge/Content
+        run: dotnet mgcb /@:Content.mgcb /platform:iOS /outputDir:built /intermediateDir:obj-ios
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: content-ios
-          path: src/Triforge/Content/built
+          path: src/Triforge/Content/built/**/*.xnb
+          if-no-files-found: error
+          retention-days: 1
 
   ios:
     needs: content
-    runs-on: macos-15-intel
-    timeout-minutes: 120
+    runs-on: xcode-27
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: content-ios
           path: src/Triforge.iOS/ContentBuilt
-      - name: Xcode
+      - name: Select Xcode and check launcher resizing in WebKit
         run: |
-          ls /Applications | grep -i xcode
-          X=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
-          echo "using $X"; sudo xcode-select -s "$X"
+          sudo xcode-select -s /Applications/Xcode_27.2.app
           xcodebuild -version
-      - uses: actions/setup-dotnet@v4
+          xcrun swift tools/iOS/CheckLauncher.swift
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
-          dotnet-version: |
-            9.0.x
-            10.0.1xx
-      # .NET 10's iOS tools match the runner's Xcode 26 (.NET 11's want an Xcode not out yet)
-      # The newest iOS tools want an Xcode the runner lacks: take the newest workload set whose iOS tools are for
-      # Xcode 26, and the Xcode they name.
-      - name: iOS workload
+          dotnet-version: '10.0.404'
+      - name: Install the matching iOS workload
         run: |
-          V=$(dotnet --list-sdks | grep '^10\.0\.1' | tail -1 | cut -d' ' -f1)
-          echo "{\"sdk\":{\"version\":\"$V\",\"rollForward\":\"latestPatch\"}}" > global.json
-          dotnet --version
-          dotnet workload search version --take 80 | tee sets.txt
-          SET=""; IOS=""
-          for v in $(grep -E '^[0-9]+\.[0-9]+\.[0-9]+' sets.txt | awk '{print $1}'); do
-            m=$(dotnet workload search version $v --format json 2>/dev/null | python3 -c "import json,sys; d=json.load(sys.stdin); d=d[0] if isinstance(d,list) else d; w=d.get('workloadVersion',d); print(next((str(x) for k,x in (w.get('manifestVersions',w) if isinstance(w,dict) else {}).items() if k.lower()=='microsoft.net.sdk.ios'),''))" 2>/dev/null)
-            echo "$v -> ios $m"
-            case "$m" in 26.[0-3].*) SET=$v; IOS=$m; break;; esac
-          done
-          [ -n "$SET" ] || { echo "no workload set for Xcode 26"; exit 1; }
-          X=/Applications/Xcode_26.3.app   # (the 26.2 tools want Xcode 26.3)
-          ls -la /Applications | grep -i "xcode_26.3"; ls "$X/Contents/Developer/Platforms" || true
-          echo "workload set $SET (iOS $IOS), Xcode $X"
-          sudo xcode-select -s "$X"; xcodebuild -version
-          dotnet workload install ios --version $SET
-      - name: Build
-        run: dotnet build src/Triforge.iOS/Triforge.iOS.csproj -c Release -p:EnableCodeSigning=false -p:ApplicationVersion=${{ github.run_number }}
-      - name: Package (unsigned ipa)
+          printf '%s\n' '{"sdk":{"version":"10.0.404","rollForward":"disable"}}' > global.json
+          dotnet workload install ios --version 10.0.404
+      - name: Compile and verify the arm64 app
         run: |
-          APP=$(find src/Triforge.iOS/bin/Release -name "*.app" -maxdepth 4 -type d | head -1)
-          echo "app: $APP"; du -sh "$APP"
-          mkdir -p out/Payload && cp -R "$APP" out/Payload/
-          cd out && zip -qry Triforge-iOS-unsigned.ipa Payload && ls -la
-      - uses: actions/upload-artifact@v4
+          # Build 11 was the last version built with the iOS 26 SDK.
+          number=$((GITHUB_RUN_NUMBER + 11))
+          dotnet build src/Triforge.iOS/Triforge.iOS.csproj -c Release \
+            -p:EnableCodeSigning=false -p:ApplicationVersion="$number" -p:MtouchUseLlvm=false -clp:ErrorsOnly
+          app=src/Triforge.iOS/bin/Release/net10.0-ios/ios-arm64/Triforge.app
+          test -x "$app/Triforge"
+          xcrun vtool -show-build "$app/Triforge"
+          python3 - "$app" "$number" <<'PY'
+          from pathlib import Path
+          import plistlib, sys
+          app = Path(sys.argv[1])
+          info = plistlib.loads((app / "Info.plist").read_bytes())
+          assert info["CFBundleIdentifier"] == "io.github.lejiww.triforge"
+          assert info["CFBundleVersion"] == sys.argv[2]
+          assert info["DTSDKName"].startswith("iphoneos27.2")
+          scenes = info["UIApplicationSceneManifest"]["UISceneConfigurations"]
+          assert scenes["UIWindowSceneSessionRoleApplication"][0]["UISceneDelegateClassName"] == "DuoSceneDelegate"
+          assert not info.get("UIRequiresFullScreen")
+          assert (app / "Content/Shaders/Screen.xnb").is_file()
+          assert b"@container page" in (app / "TriforgeLauncherCore.dll").read_bytes()
+          forbidden = {".sfc", ".smc", ".srm", ".rom", ".p12", ".mobileprovision", ".sav"}
+          assert not any(p.suffix.lower() in forbidden or p.name.lower() == "zelda3_assets.dat" for p in app.rglob("*"))
+          print("Validated", info["CFBundleVersion"], info["DTSDKName"])
+          PY
+          mkdir -p out/Payload
+          cp -R "$app" out/Payload/
+          cd out
+          zip -qry Triforge-iOS-unsigned.ipa Payload
+          shasum -a 256 Triforge-iOS-unsigned.ipa
+      # Keep existing iphone-build push behavior. Manual builds verify only unless explicitly requested.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.event_name == 'push' || inputs.keep_ipa
         with:
           name: Triforge-iOS-unsigned
           path: out/Triforge-iOS-unsigned.ipa
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 2

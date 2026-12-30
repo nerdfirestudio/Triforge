@@ -67,11 +67,31 @@ internal sealed class LauncherController : UIViewController, ILauncherWindow, IW
     public override void ViewDidLayoutSubviews()
     {
         base.ViewDidLayoutSubviews();
-        UIEdgeInsets s = View.SafeAreaInsets;
-        _web.Frame = new CGRect(s.Left, s.Top, View.Bounds.Width - s.Left - s.Right, View.Bounds.Height - s.Top);
-        Room(s.Bottom);
+        if (_web == null)
+            return;
+        var rect = View.SafeAreaLayoutGuide.LayoutFrame;
+        var bounds = View.Bounds;
+        if (rect.Width < 1 || rect.Height < 1)
+            return;
+        // Keep the page behind the home indicator. CSS reserves that inset for controls.
+        var frame = new CGRect(rect.X, rect.Y, rect.Width, bounds.Height - rect.Y);
+        if (!_web.Frame.Equals(frame))
+            _web.Frame = frame;
+        var bottom = View.SafeAreaInsets.Bottom;
+        if (_room.Length == 0 || bottom != _lastBottom)
+        {
+            _lastBottom = bottom;
+            Room(bottom);
+        }
     }
 
+    public override void ViewSafeAreaInsetsDidChange()
+    {
+        base.ViewSafeAreaInsetsDidChange();
+        View.SetNeedsLayout();
+    }
+
+    private nfloat _lastBottom;
     private string _room = "";
 
     private void Room(nfloat bottom)

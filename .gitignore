@@ -36,3 +36,13 @@ mods/*/Package/screenshots/
 src/Triforge.iOS/ContentBuilt/
 src/Triforge.iOS/bin/
 src/Triforge.iOS/obj/
+
+# Local iOS builds, signing material and player data
+/out/
+*.ipa
+*.mobileprovision
+*.p12
+*.p8
+*.srm
+*.sav
+LauncherData/roms/

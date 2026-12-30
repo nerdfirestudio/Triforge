@@ -1,8 +1,5 @@
 using System;
-using System.Collections.Generic;
-using CoreGraphics;
 using Foundation;
-using Microsoft.Xna.Framework;
 using Triforge.Droid;
 using Triforge.Host;
 using UIKit;
@@ -14,7 +11,7 @@ namespace Triforge.Ios;
 /// the launcher. The game's code expects a fresh process for each game (on Android it gets one): here the app closes when
 /// the game ends, and the next start opens the launcher again.
 /// </summary>
-internal static class GameStart
+internal static partial class GameStart
 {
     private static TriforgeEngine s_engine;
 
@@ -35,6 +32,7 @@ internal static class GameStart
             s_engine = new TriforgeEngine();
             s_engine.Content = new EsContent(s_engine.Services, s_engine.Content.RootDirectory);
             Presentation.Hd.ShaderFx.Prepared = EsContent.ForPhones;   // (the mods' shaders too)
+            ConnectWindow();
             Fingers();
             s_engine.Run();
             UIApplication.SharedApplication.IdleTimerDisabled = true;
@@ -56,7 +54,7 @@ internal static class GameStart
     // What the buttons on the screen need from the system: how big a finger is, the notch kept clear, the taps felt.
     private static void Fingers()
     {
-        Presentation.Input.TouchPad.Density = (float)UIScreen.MainScreen.NativeScale;
+        Presentation.Input.TouchPad.Density = (float)s_surface.Layer.ContentsScale;
         var tap = new UIImpactFeedbackGenerator(UIImpactFeedbackStyle.Light);
         Presentation.Input.TouchPad.Pressed += () =>
         {
@@ -71,25 +69,6 @@ internal static class GameStart
             if (url != null)
                 UIApplication.SharedApplication.OpenUrl(url, new UIApplicationOpenUrlOptions(), null);
         });
-        Presentation.Input.TouchPad.Placed += () => UIApplication.SharedApplication.BeginInvokeOnMainThread(Holes);
-        Holes();
-    }
-
-    // The notch and the rounded corners, in the picture's pixels: the pad's buttons keep off them.
-    private static void Holes()
-    {
-        var window = UIApplication.SharedApplication.KeyWindow;
-        if (window == null)
-            return;
-        UIEdgeInsets safe = window.SafeAreaInsets;
-        nfloat scale = UIScreen.MainScreen.NativeScale;
-        CGSize size = window.Bounds.Size;
-        var holes = new List<Rectangle>();
-        if (safe.Left > 0)
-            holes.Add(new Rectangle(0, 0, (int)(safe.Left * scale), (int)(size.Height * scale)));
-        if (safe.Right > 0)
-            holes.Add(new Rectangle((int)((size.Width - safe.Right) * scale), 0, (int)(safe.Right * scale), (int)(size.Height * scale)));
-        Presentation.Input.TouchPad.Holes = holes.ToArray();
     }
 
     private static string Machine() => UIDevice.CurrentDevice.SystemName + " " + UIDevice.CurrentDevice.SystemVersion;

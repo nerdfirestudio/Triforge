@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Threading;
 using Microsoft.Xna.Framework;
@@ -249,6 +249,9 @@ public sealed class TriforgeEngine : Game
             return;
         BugLog.Alive();
         bool scriptedKeys = _testRun.HoldKeys(_runner.FrameCount);
+#if IOS
+        Triforge.Ios.GameStart.SyncLayout(GraphicsDevice);
+#endif
         Presentation.Input.PlayerKeys.Update();
         Presentation.Input.TouchPad.Update(GraphicsDevice.Viewport.Width, GraphicsDevice.Viewport.Height, needed: _mods.Loading);
         _panel?.Update();

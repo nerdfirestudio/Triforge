@@ -142,7 +142,10 @@ internal static class TouchPad
         if (s_for.Layout != now.Item5 || first)
             ReadLayout(now.Item5);
         s_for = now;
-        s_unit = h / 100f;
+        bool upright = Upright.Is(w, h);
+        w = Math.Max(1, w - Safe.Left - Safe.Right);
+        h = Math.Max(1, h - Safe.Top - Safe.Bottom);
+        s_unit = OperatingSystem.IsIOS() ? Math.Min(Math.Min(h / 100f, w / 112f), 4.8f * Density) : h / 100f;
         s_top = 0;
         if (Column > 0)
         {
@@ -150,13 +153,17 @@ internal static class TouchPad
             Placed?.Invoke();
             return;
         }
-        if (Upright.Is(w, h))
+        if (upright)
         {
             PlaceUpright(w, h);
             Placed?.Invoke();
             return;
         }
-        float u = h / 100f, k = s_for.Size / 100f, r = 8.5f * u * k;
+        float k = s_for.Size / 100f;
+        // Fit the thumb groups at the user's scale without growing past a comfortable reach.
+        if (OperatingSystem.IsIOS())
+            s_unit = Math.Min(s_unit, w / (10 + 88 * k));
+        float u = s_unit, r = 8.5f * u * k;
         s_buttons.Clear();
         s_dpadRadius = 21 * u * k;
         s_dpadHome = At(Part.Cross, 5 * u + s_dpadRadius, h - 9 * u - s_dpadRadius, s_dpadRadius);
@@ -185,7 +192,16 @@ internal static class TouchPad
 
     // Held upright, the pad has the foot of the screen to itself: measured by its width there, or the thumbs would not reach.
     private const float kUprightWide = 112, kUprightTop = 20;   // the screen's width in units; the row of L, R and the small buttons
-    private static float UprightUnit(int w) => w / kUprightWide;
+    internal static (int Left, int Top, int Right, int Bottom) Safe { get; private set; }
+
+    public static void SetSafeArea(int left, int top, int right, int bottom)
+    {
+        Safe = (left, top, right, bottom);
+        s_newHoles = true;
+    }
+
+    private static float UprightUnit(int w) =>
+        OperatingSystem.IsIOS() ? Math.Min(w / kUprightWide, 3.8f * Density) : w / kUprightWide;
     private static float UprightSize => Math.Clamp(Set.Size, 50, 115) / 100f;   // (more: the cross and the buttons would touch)
 
     /// <summary>How high the pad is on a screen that wide held upright.</summary>
@@ -194,7 +210,8 @@ internal static class TouchPad
     private static void PlaceUpright(int w, int h)
     {
         float u = s_unit = UprightUnit(w), k = UprightSize, r = 8.5f * u * k, d = 13.5f * u * k, small = 6 * u * k;
-        float top = s_top = h - UprightHeight(w), row = top + 10 * u, middle = h - 8 * u - d - r;
+        float top = h - UprightHeight(w), row = top + 10 * u, middle = h - 8 * u - d - r;
+        s_top = top + Safe.Top;
         var grey = new Color(150, 150, 165);
         var dark = new Color(120, 120, 135);
         s_buttons.Clear();
@@ -243,7 +260,7 @@ internal static class TouchPad
     // A part's middle: its usual place moved as the player did, whole on the screen, beside a hole in it.
     private static Vector2 At(Part part, float x, float y, float radius, bool own = true)
     {
-        float w = s_for.W, h = s_for.H, u = s_unit;
+        float w = s_for.W - Safe.Left - Safe.Right, h = s_for.H - Safe.Top - Safe.Bottom, u = s_unit;
         if (own && s_moved.TryGetValue(part, out var by))
             (x, y) = (x + by.X * u, y + by.Y * u);
         foreach (var hole in Holes)
@@ -252,7 +269,8 @@ internal static class TouchPad
             if ((nx - x) * (nx - x) + (ny - y) * (ny - y) < radius * radius)
                 x = hole.Center.X < w / 2 ? hole.Right + radius : hole.X - radius;
         }
-        return new Vector2(Math.Clamp(x, radius, Math.Max(radius, w - radius)), Math.Clamp(y, radius, Math.Max(radius, h - radius)));
+        return new Vector2(Safe.Left + Math.Clamp(x, radius, Math.Max(radius, w - radius)),
+            Safe.Top + Math.Clamp(y, radius, Math.Max(radius, h - radius)));
     }
 
     // "Cross 3,-10; Menu 0,5": each part moved, in hundredths of the screen's height

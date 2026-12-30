@@ -1,0 +1,54 @@
+/* Let the safe-area-adjusted WKWebView choose the layout continuously.
+   The page itself stays mounted during a fold, including form and scroll state. */
+html.android { --edge: clamp(12px, 3.3vw, 24px); }
+.android #app { grid-template-rows: minmax(0, 1fr); height: 100%; }
+.android .body, .android .main, .m-go, .m-two > *, .m-line, .m-lines { min-width: 0; }
+.android .main { container: page / inline-size; }
+.android .m-cover { height: clamp(168px, 30dvh, 292px); }
+.android .m-cover .logo { max-width: 75%; object-fit: contain; object-position: left; }
+.android .m-cover h1 button { max-width: 100%; overflow-wrap: anywhere; }
+.android .m-line .prog .bar, .android .m-line small .bar { max-width: 100%; }
+.android .m-duo { grid-template-columns: repeat(auto-fit, minmax(min(126px, 100%), 1fr)); }
+.android .m-duo .btn { min-width: 0; padding-inline: 8px; }
+.android .m-go .cont, .android .m-ver { overflow-wrap: anywhere; }
+.android .m-page, .android .onb-card { margin-inline: auto; }
+.android .onb-card { max-width: 680px; }
+.android .nav button { min-height: 48px; }
+.android .body:has(> .nav[hidden]) { grid-template-columns: minmax(0, 1fr); }
+.android .body:has(> .nav[hidden]) .main { grid-column: 1; }
+
+/* Keep bottom tabs on tall phones. Move them to the side on a wide canvas. */
+@media (min-width: 570px) and (min-aspect-ratio: 11/10), (min-width: 820px) {
+  .android .body { grid-template-columns: clamp(72px, 10vw, 94px) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+  .android .nav { grid-row: 1; grid-column: 1; flex-direction: column; padding: 0 0 var(--sb); overflow-y: auto; }
+  .android .nav button { flex: 0 1 78px; width: 100%; }
+  .android .main { grid-row: 1; grid-column: 2; }
+  .android .main > :last-child { padding-bottom: var(--sb); }
+  .android .toast { bottom: calc(20px + var(--sb)); }
+  .android.typing .body { grid-template-columns: minmax(0, 1fr); }
+  .android.typing .main { grid-column: 1; }
+}
+
+/* The actual page width excludes the rail and hardware insets. The banner
+   can split first. Settings and profile lists need more reading space. */
+@container page (min-width: 510px) {
+  .m-first { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(218px, 1fr); border-bottom: 2px solid var(--frame); }
+  .android .m-first .m-cover { height: clamp(174px, 32dvh, 304px); border-bottom: 0; }
+  .m-go { align-self: center; padding: 16px clamp(12px, 2.7cqw, 24px); }
+  .m-cover .shade, .m-home .m-cover .shade { background: linear-gradient(0deg, #21190f 0%, #21190fcc 30%, #21190f00 67%), linear-gradient(270deg, #21190f, #21190f00 22%), linear-gradient(180deg, #21190fcc, #21190f00 72px); }
+  .android .pf-files { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+}
+@container page (min-width: 608px) {
+  .m-body { max-width: 820px; margin-inline: auto; padding-top: 20px; }
+  .m-body.m-two, .m-body:has(> .m-two) { max-width: 1180px; }
+  .m-body.m-two, .m-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 clamp(12px, 2.5cqw, 30px); align-items: start; }
+  .m-two > div + div, .m-home .m-two > div + div { margin-top: 0; }
+  .m-two .m-line { gap: 10px; padding-inline: 10px; }
+}
+@media (max-height: 490px) {
+  .m-top { min-height: 52px; padding-block: 2px; }
+  .m-cover .logo { height: 24px; }
+  .android .m-cover, .android .m-first .m-cover { height: clamp(150px, 40dvh, 192px); }
+  .android .m-go .play { height: 52px; }
+  .m-body { padding-top: 12px; }
+}

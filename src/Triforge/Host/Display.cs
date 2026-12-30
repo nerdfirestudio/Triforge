@@ -110,7 +110,9 @@ public sealed class Display
         if (!cfg.AutoAspect && !ultraWide)
             return;
         double aspect;
-        if (cfg.WindowWidth > 0 && cfg.WindowHeight > 0)
+        if (OperatingSystem.IsIOS() && s_viewW > 0 && s_viewH > 0)
+            aspect = (double)s_viewW / s_viewH;
+        else if (cfg.WindowWidth > 0 && cfg.WindowHeight > 0)
             aspect = (double)cfg.WindowWidth / cfg.WindowHeight;
         else
         {
@@ -132,6 +134,9 @@ public sealed class Display
     }
 
     private static bool s_upright;
+    private static int s_viewW, s_viewH;
+    private int _pendingW, _pendingH;
+    private long _settleAt;
 
     /// <summary>The window is upright, as a phone held so: the picture has the game's own shape, never a wide one.</summary>
     public bool IsUpright => s_upright;
@@ -139,11 +144,26 @@ public sealed class Display
     /// <summary>The options may have changed: the way the screen is held, the second screen (the Android app asks the system for them).</summary>
     public static Action ScreensChosen { get; set; }
 
-    /// <summary>The window became upright, or is no more (a phone turned): the picture's shape is to be made again.</summary>
+    /// <summary>Recompute picture shape after a turn or an iOS window resize, even without a rotation.</summary>
     public bool Turned(Viewport view)
     {
         bool now = Presentation.Input.Upright.Is(view.Width, view.Height);
-        if (now == s_upright)
+        if (OperatingSystem.IsIOS())
+        {
+            if (view.Width < 2 || view.Height < 2)
+                return false;
+            if (_pendingW != view.Width || _pendingH != view.Height)
+            {
+                (_pendingW, _pendingH) = (view.Width, view.Height);
+                // Controls and the viewport move immediately. Rebuild render targets once the size settles.
+                _settleAt = Environment.TickCount64 + 90;
+            }
+            if (s_viewW > 0 && now == s_upright &&
+                ((s_viewW == view.Width && s_viewH == view.Height) || Environment.TickCount64 < _settleAt))
+                return false;
+            (s_viewW, s_viewH) = (view.Width, view.Height);
+        }
+        else if (now == s_upright)
             return false;
         s_upright = now;
         return true;
@@ -343,15 +363,15 @@ public sealed class Display
     /// </summary>
     public Rectangle PictureRect(Viewport view, out int scale)
     {
-        int viewW = view.Width, viewH = view.Height, top = 0;
+        int viewW = view.Width, viewH = view.Height, top = 0, left = 0;
         if (Presentation.Input.Upright.Is(viewW, viewH))
         {
             var part = Presentation.Input.Upright.Parts(viewW, viewH, SnesWidth, SnesHeight).Picture;
-            (top, viewH) = (part.Y, part.Height);
+            (left, top, viewW, viewH) = (part.X, part.Y, part.Width, part.Height);
         }
         int scaledW, scaledH;
         scale = Math.Max(1, Math.Min(viewW / SnesWidth, viewH / SnesHeight));
-        if (Config.Instance.FillScreen)
+        if (Config.Instance.FillScreen || (OperatingSystem.IsIOS() && Config.Instance.AutoAspect))
         {
             float f = Math.Min((float)viewW / SnesWidth, (float)viewH / SnesHeight);
             scaledW = (int)Math.Round(SnesWidth * f);
@@ -362,6 +382,6 @@ public sealed class Display
             scaledW = SnesWidth * scale;
             scaledH = SnesHeight * scale;
         }
-        return new Rectangle((viewW - scaledW) / 2, top + (viewH - scaledH) / 2, scaledW, scaledH);
+        return new Rectangle(left + (viewW - scaledW) / 2, top + (viewH - scaledH) / 2, scaledW, scaledH);
     }
 }
